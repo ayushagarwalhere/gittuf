@@ -52,7 +52,7 @@ according to the policy. To use gittuf on an existing repository, skip to
 [Initialize gittuf].
 
 If you would like to use gittuf on a new repository, simply initialize the
-repository and gittuf's root of trust metadata using the key.
+repository and configure Git to sign commits with the developer key.
 
 ```bash
 cd .. && mkdir repo && cd repo
@@ -77,8 +77,8 @@ from TUF) must be signed by keys specified in the root of trust.
 gittuf trust add-policy-key -k ../keys/root --policy-key ../keys/policy.pub
 gittuf policy init -k ../keys/policy --policy-name targets
 ```
-Add a trusted person to the policy file. Then, use the policy key to initialize
-a policy and add a rule protecting the `main` branch.
+Add a trusted person to the policy file. Then, use the policy key to add a rule
+protecting the `main` branch.
 
 ```bash
 gittuf policy add-person -k ../keys/policy --person-ID developer --public-key ../keys/developer.pub
@@ -122,6 +122,32 @@ gittuf allows for verifying rules for Git references and files.
 
 ```sh
 gittuf verify-ref --verbose main
+```
+
+## Exploring policy in the TUI
+
+gittuf also includes a terminal UI (TUI) for viewing and editing the policy
+interactively. To browse the rules, principals, and global rules without making
+any changes, run:
+
+```sh
+gittuf tui --read-only
+```
+
+To make changes, pass the key that should sign them. In this guide, that is
+the policy key:
+
+```sh
+gittuf tui -k ../keys/policy
+```
+
+If `-k` is not set, the TUI uses the signing key from your Git config (here, the
+developer key), which is not trusted to sign the policy. Changes made in the TUI
+are staged immediately. Press `v` to review the staged changes, `h` to view the
+available keybindings, and `q` to quit. Then, apply the changes as before:
+
+```sh
+gittuf policy apply --local-only
 ```
 
 ## Communicating with a remote
