@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -687,10 +688,18 @@ func (m *model) generateStagedDiff() string {
 
 	var addedPrincipals []tuf.Principal
 	var removedPrincipals []tuf.Principal
+	type modifiedPrincipal struct {
+		id      string
+		oldKeys string
+		newKeys string
+	}
+	var modifiedPrincipals []modifiedPrincipal
 
 	for _, sp := range stagedPrincipals {
-		if _, exists := activePMap[sp.ID()]; !exists {
+		if ap, exists := activePMap[sp.ID()]; !exists {
 			addedPrincipals = append(addedPrincipals, sp)
+		} else if oldKeys, newKeys := principalKeyIDs(ap), principalKeyIDs(sp); oldKeys != newKeys {
+			modifiedPrincipals = append(modifiedPrincipals, modifiedPrincipal{id: sp.ID(), oldKeys: oldKeys, newKeys: newKeys})
 		}
 	}
 	for _, ap := range activePrincipals {
@@ -749,7 +758,7 @@ func (m *model) generateStagedDiff() string {
 	}
 
 	// Principals
-	if len(addedPrincipals) > 0 || len(removedPrincipals) > 0 {
+	if len(addedPrincipals) > 0 || len(removedPrincipals) > 0 || len(modifiedPrincipals) > 0 {
 		if hasChanges {
 			b.WriteString("\n")
 		}
@@ -760,6 +769,11 @@ func (m *model) generateStagedDiff() string {
 		}
 		for _, p := range removedPrincipals {
 			b.WriteString(delStyle.Render(fmt.Sprintf("- Principal: %s", p.ID())) + "\n")
+		}
+		for _, mp := range modifiedPrincipals {
+			b.WriteString(modStyle.Render(fmt.Sprintf("~ Principal: %s", mp.id)) + "\n")
+			b.WriteString(delStyle.Render(fmt.Sprintf("  - keys: %s", mp.oldKeys)) + "\n")
+			b.WriteString(addStyle.Render(fmt.Sprintf("  + keys: %s", mp.newKeys)) + "\n")
 		}
 	}
 
@@ -777,4 +791,15 @@ func (m *model) generateStagedDiff() string {
 	}
 
 	return b.String()
+}
+
+// principalKeyIDs returns the principal's key IDs, sorted and comma-separated,
+// so that two principals can be compared regardless of key order.
+func principalKeyIDs(p tuf.Principal) string {
+	keyIDs := make([]string, 0, len(p.Keys()))
+	for _, key := range p.Keys() {
+		keyIDs = append(keyIDs, key.KeyID)
+	}
+	slices.Sort(keyIDs)
+	return strings.Join(keyIDs, ", ")
 }
